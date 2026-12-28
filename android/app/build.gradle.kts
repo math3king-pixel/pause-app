@@ -1,4 +1,8 @@
-plugins { id("com.android.application") }
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
+}
 
 android {
     namespace = "com.jamkkanman.app"
@@ -7,31 +11,34 @@ android {
         applicationId = "com.jamkkanman.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.3"
+        versionCode = 4
+        versionName = "0.4"
     }
+    buildFeatures { compose = true }
     buildTypes {
-        // 스토어에 올리기 전까지는 이 PC의 디버그 키로 서명해 폰에 직접 깐다.
-        release { signingConfig = signingConfigs.getByName("debug") }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // 스토어에 올리기 전까지는 이 PC의 디버그 키로 서명해 폰에 직접 깐다.
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
 }
 
-// 화면은 저장소 맨 위의 웹앱을 그대로 넣는다.
-abstract class CopyWeb : DefaultTask() {
-    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val files: ConfigurableFileCollection
-    @get:InputDirectory @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val fonts: DirectoryProperty
-    @get:OutputDirectory abstract val out: DirectoryProperty
-    @get:Inject abstract val fs: FileSystemOperations
-    @TaskAction fun run() { fs.sync { into(out.dir("web")); from(files); from(fonts) { into("fonts") } } }
-}
-val copyWeb = tasks.register<CopyWeb>("copyWeb") {
-    files.from(listOf("index.html", "style.css", "logic.js", "db.js", "art.js", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png").map { rootProject.file("../$it") })
-    fonts = rootProject.layout.projectDirectory.dir("../fonts")
-}
-androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(copyWeb, CopyWeb::out) }
+// 나중에 표를 바꿀 때 기록을 옮기려면 지금 모양이 남아 있어야 한다.
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
 dependencies {
-    implementation("androidx.activity:activity:1.13.1")
-    implementation("androidx.webkit:webkit:1.15.0")
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.activity:activity-compose:1.13.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
+    implementation("androidx.room:room-runtime:2.8.5")
+    implementation("androidx.room:room-ktx:2.8.5")
+    ksp("androidx.room:room-compiler:2.8.5")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

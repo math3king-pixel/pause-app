@@ -3,7 +3,7 @@
 결제하기 전에 10초 멈추고 내 기록을 보여 주는 앱.
 
 - **웹앱** (맨 위 폴더): 직접 열어서 쓴다.
-- **안드로이드 앱** (`android/`): 배달·쇼핑·웹툰·게임 등 모든 앱의 결제 화면에서 저절로 뜬다. 앱마다 끌 수 있다. 화면과 기록은 웹앱을 그대로 넣어 쓴다.
+- **안드로이드 앱** (`android/`): 배달·쇼핑·웹툰·게임 등 모든 앱의 결제 화면에서 저절로 뜬다. 앱마다 끌 수 있다. Kotlin으로 만들었고 화면은 Jetpack Compose, 기록은 Room을 쓴다. 웹앱과 기록 파일을 주고받을 수 있다.
 
 안드로이드 앱은 접근성 권한으로 화면 글자를 읽어 결제 버튼과 금액을 찾는다(비밀번호·입력 칸 제외). 인터넷 권한이 없어 읽은 내용을 밖으로 보낼 수 없다.
 
@@ -25,9 +25,12 @@
 ## 안드로이드 앱
 
 - 빌드: `cd android && ./gradlew :app:assembleRelease` (JDK는 안드로이드 스튜디오의 `jbr`)
-- 감지 테스트: `./gradlew :app:testDebugUnitTest`
+- 테스트(감지 규칙, 날짜·금액 계산, 기록 파일): `./gradlew :app:testDebugUnitTest`
 - `Detector.kt`: 화면 글자로 결제 직전인지 판단하는 규칙. 새 앱에서 안 뜨면 여기를 고친다.
-- `PayWatchService.kt`: 화면 읽기, `Screens.kt`: 화면과 웹앱 연결
+- `PayWatchService.kt`: 화면 읽기
+- `Logic.kt`: 날짜와 금액 계산, `Phrases.kt`: 팝업 문구
+- `Data.kt`: 기록 저장(Room), `Backup.kt`: 내보내기 파일
+- `Activities.kt`: 앱과 팝업의 시작점, `Screens.kt`·`PauseUi.kt`: 화면, `Ui.kt`: 버튼 같은 부품, `Mascot.kt`: 똑딱이
 - `fakeshop/`: 가상 폰에서 시험할 때 쓰는 가짜 가게
 
 ## 글꼴

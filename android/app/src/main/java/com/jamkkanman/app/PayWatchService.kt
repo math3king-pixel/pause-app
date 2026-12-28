@@ -2,16 +2,19 @@ package com.jamkkanman.app
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
-import android.content.SharedPreferences
 import android.content.pm.ApplicationInfo
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /** 모든 앱에서(사용자가 끈 앱은 빼고) 결제 화면을 알아채고 [PauseActivity]를 띄운다. */
-class PayWatchService : AccessibilityService(), SharedPreferences.OnSharedPreferenceChangeListener {
+class PayWatchService : AccessibilityService() {
+    private val scope = MainScope()
     private val handler = Handler(Looper.getMainLooper())
     private var off = emptySet<String>()
     private var home = ""
@@ -23,22 +26,17 @@ class PayWatchService : AccessibilityService(), SharedPreferences.OnSharedPrefer
     private val scan = Runnable { scanQueued = false; scanScreen() }
 
     override fun onServiceConnected() {
-        Store.prefs(this).registerOnSharedPreferenceChangeListener(this)
-        off = Store.off(this)
+        scope.launch { Repo.get(this@PayWatchService).apps.collect { list -> off = list.filter { !it.guard }.mapNotNullTo(HashSet()) { it.pkg } } }
         home = packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName.orEmpty()
     }
 
     override fun onDestroy() {
-        Store.prefs(this).unregisterOnSharedPreferenceChangeListener(this)
+        scope.cancel()
         handler.removeCallbacks(scan)
         super.onDestroy()
     }
 
     override fun onInterrupt() {}
-
-    override fun onSharedPreferenceChanged(p: SharedPreferences?, key: String?) {
-        if (key == Store.OFF) off = Store.off(this)
-    }
 
     /** 볼 필요가 있는 앱인지. 이 앱, 홈 화면, 폰 설정, 키보드 같은 것은 읽지 않는다. */
     private fun watched(pkg: String) = pkg != packageName && pkg != home && pkg != "com.android.settings" && pkg !in off &&

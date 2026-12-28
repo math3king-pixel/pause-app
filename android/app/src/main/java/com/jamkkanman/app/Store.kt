@@ -3,12 +3,9 @@ package com.jamkkanman.app
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.SystemClock
-import org.json.JSONArray
-import org.json.JSONObject
 
-/** 감지 서비스와 화면이 함께 쓰는 설정. 결제 기록은 웹앱의 IndexedDB에 있다. */
+/** 감지 서비스와 화면이 주고받는 것. 결제 기록은 [Repo]에 있다. */
 object Store {
-    const val OFF = "off"
     private const val PASS_MS = 10 * 60_000L
 
     data class Detected(val pkg: String, val name: String, val game: Boolean, val amount: Long?)
@@ -19,20 +16,11 @@ object Store {
     @Volatile private var passedUntil = 0L
     @Volatile private var passedPkg = ""
 
-    fun prefs(c: Context): SharedPreferences = c.getSharedPreferences("app", Context.MODE_PRIVATE)
-
-    /** 사용자가 자동 팝업을 끈 앱. */
-    fun off(c: Context): Set<String> {
-        val a = JSONArray(prefs(c).getString(OFF, "[]"))
-        return (0 until a.length()).mapTo(HashSet()) { a.getString(it) }
-    }
+    private fun prefs(c: Context): SharedPreferences = c.getSharedPreferences("app", Context.MODE_PRIVATE)
 
     /** "그래도 살래요"를 누르면 결제를 마칠 때까지 같은 앱에서는 다시 띄우지 않는다. */
     fun pass(pkg: String) { passedPkg = pkg; passedUntil = SystemClock.elapsedRealtime() + PASS_MS }
     fun passed(pkg: String) = pkg == passedPkg && SystemClock.elapsedRealtime() < passedUntil
-
-    fun json(d: Detected?): String =
-        if (d == null) "null" else JSONObject().put("pkg", d.pkg).put("name", d.name).put("game", d.game).put("amount", d.amount ?: JSONObject.NULL).toString()
 
     fun diagOn(c: Context) = prefs(c).getBoolean("diag", false)
     fun diagLog(c: Context): String = prefs(c).getString("diagLog", "")!!
