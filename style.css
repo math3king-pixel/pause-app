@@ -20,7 +20,9 @@ p { margin: 0 0 12px; }
 .bad { color: var(--bad); }
 .num { font-variant-numeric: tabular-nums; }
 
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
+textarea { width: 100%; padding: 12px; font-size: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+ol:not(.days) { padding-left: 20px; }
 button { cursor: pointer; min-height: 48px; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); }
 button:disabled { cursor: default; color: var(--sub); border-style: dashed; }
 :focus-visible { outline: 3px solid #2f6fed; outline-offset: 2px; }

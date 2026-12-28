@@ -1,6 +1,13 @@
 (function () {
   const L = Logic, $ = (s) => document.querySelector(s);
   const WAIT = 10;
+  // 안드로이드 앱 안에서 열렸을 때만 있다. 결제 화면 감지는 앱이 하고, 화면과 기록은 여기서 맡는다.
+  const native = window.Native || null;
+  const PRESETS = [
+    ["com.nhn.android.webtoon", "네이버웹툰", "webtoon"], ["com.kakao.page", "카카오페이지", "webtoon"], ["net.daum.android.webtoon", "카카오웹툰", "webtoon"],
+    ["com.sampleapp", "배달의민족", "delivery"], ["com.coupang.mobile.eats", "쿠팡이츠", "delivery"], ["com.fineapp.yogiyo", "요기요", "delivery"],
+    ["com.nhn.android.search", "네이버", "shopping"], ["com.coupang.mobile", "쿠팡", "shopping"], ["com.android.vending", "구글플레이", "game"],
+  ];
   const state = { apps: [], payments: [], pauses: [], used: {}, baseline: null, startedAt: 0 };
   let view = "home", arg = null, timer = null, toastTimer = null;
 
@@ -9,7 +16,8 @@
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
   const byId = (rows, id) => rows.find((r) => r.id === id);
   const activeApps = () => state.apps.filter((a) => !a.archived);
-  const itemName = (kind) => (kind === "webtoon" ? "쿠키" : "결제");
+  const itemName = (kind) => L.KINDS[kind].item;
+  const lastOfKind = (kind, now) => L.lastPayment(state.payments.filter((p) => p.kind === kind), now);
   const percent = (r) => (r === null ? "-" : Math.round(r * 100) + "%");
   const when = (t) => new Date(t).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
   const shortDay = (t) => new Date(t).toLocaleDateString("ko-KR", { month: "long", day: "numeric" });
@@ -31,6 +39,12 @@
       if (o.put) rows.push(o.put);
       state[o.store] = rows;
     }
+    if (ops.some((o) => o.store === "apps")) syncTargets();
+  }
+
+  // 팝업을 켜 둔 앱만 안드로이드 쪽에 알려 준다. 나머지 앱은 아예 들여다보지 않는다.
+  function syncTargets() {
+    if (native) native.setTargets(JSON.stringify(activeApps().filter((a) => a.pkg && a.guard !== false).map((a) => ({ pkg: a.pkg, name: a.name }))));
   }
 
   const views = {
@@ -42,10 +56,11 @@
       const gap = last && L.daysBetween(last.at, now);
       const label = { bought: "산 날", free: "안 산 날", unknown: "기록 전", future: "아직" };
       return `
-        ${pending.length ? `<div class="banner"><p><strong>${esc(pending[0].appName)} ${won(pending[0].amount)}, 샀나요?</strong></p>
+        ${native && !native.serviceEnabled() ? `<div class="banner"><p><strong>자동 팝업이 꺼져 있어요</strong></p><button data-act="go" data-view="guard">켜는 방법 보기</button></div>` : ""}
+        ${pending.length ? `<div class="banner"><p><strong>${esc(pending[0].appName)}${pending[0].amount ? " " + won(pending[0].amount) : ""}, 샀나요?</strong></p>
           ${pending.length > 1 ? `<p class="sub">확인할 결제가 ${pending.length}건 있어요.</p>` : ""}
           <button data-act="after" data-id="${esc(pending[0].id)}">확인하기</button></div>` : ""}
-        <h1 class="sub" tabindex="-1">이번 달 웹툰+게임</h1>
+        <h1 class="sub" tabindex="-1">이번 달 쓴 돈</h1>
         <p class="total num">${won(L.sum(month))}</p>
         <p>${month.length}번 결제 · ${last ? (gap === 0 ? "오늘 결제했어요" : `마지막 결제 ${gap}일 전`) : "아직 결제 기록이 없어요"}</p>
         <button class="want wide" data-act="go" data-view="want">사고 싶다</button>
@@ -74,20 +89,20 @@
     // 결제 전 팝업
     pause() {
       const { app, amount, phrase, now } = arg;
-      const month = L.monthPayments(state.payments, now), total = L.sum(month), last = L.lastPayment(state.payments, now);
+      const month = L.monthPayments(state.payments, now), total = L.sum(month), last = lastOfKind(app.kind, now);
       const base = L.baselineRates(state.baseline);
       const year = total ? ["이대로면 1년에", total * 12]
         : base ? ["지난 3개월 속도면 1년에", base.monthAmount * 12]
-        : ["이만큼 매주 사면 1년에", amount * 52];
+        : amount ? ["이만큼 매주 사면 1년에", amount * 52] : null;
       const free = L.monthDays(state.payments, now, state.startedAt).filter((d) => d.state === "free").length;
       const left = app.limit - L.sum(month.filter((p) => p.appId === app.id));
       const gap = last && L.daysBetween(last.at, now);
-      return `<p>${esc(app.name)} ${itemName(app.kind)}, ${won(amount)}</p>
+      return `<p>${esc(app.name)} ${itemName(app.kind)}${amount ? ", " + won(amount) : ""}</p>
         <h1 tabindex="-1">${esc(phrase.text)}</h1>
-        ${last ? `<p>마지막 결제는 ${gap === 0 ? "오늘" : gap + "일 전"}, ${esc(last.appName)} ${won(last.amount)}이에요.</p>` : ""}
+        ${last ? `<p>마지막 ${L.KINDS[app.kind].name} 결제는 ${gap === 0 ? "오늘" : gap + "일 전"}, ${esc(last.appName)} ${won(last.amount)}이에요.</p>` : ""}
         <dl class="facts num">
-          <div><dt>이번 달 웹툰+게임</dt><dd>${won(total)}</dd></div>
-          <div><dt>${year[0]}</dt><dd>${won(year[1])}</dd></div>
+          <div><dt>이번 달 쓴 돈</dt><dd>${won(total)}</dd></div>
+          ${year ? `<div><dt>${year[0]}</dt><dd>${won(year[1])}</dd></div>` : ""}
           ${app.limit ? `<div><dt>${esc(app.name)} 이번 달 한도</dt><dd>${left < 0 ? won(-left) + " 넘음" : won(left) + " 남음"}</dd></div>` : ""}
         </dl>
         ${app.limit && left >= 0 && amount > left ? `<p><strong>이걸 사면 한도를 ${won(amount - left)} 넘어요.</strong></p>` : ""}
@@ -103,10 +118,10 @@
       const p = byId(state.payments, arg);
       if (!p) return views.home();
       const head = `<p class="sub">${esc(p.appName)} ${itemName(p.kind)}, ${when(p.at)}</p>`;
-      if (p.status === "pending") return `${head}<h1 tabindex="-1">${won(p.amount)}, 실제로 샀나요?</h1>
+      if (p.status === "pending") return `${head}<h1 tabindex="-1">${p.amount ? won(p.amount) + ", " : ""}실제로 샀나요?</h1>
         <p>앱에서 결제를 마친 뒤에 눌러 주세요. 나중에 홈에서 답해도 돼요.</p>
-        <button class="main wide" data-act="confirm">샀어요</button>
-        <div class="row"><button data-act="edit" data-id="${esc(p.id)}">금액이 달라요</button><button data-act="notbought">안 샀어요</button></div>
+        ${p.amount ? `<button class="main wide" data-act="confirm">샀어요</button>` : `<button class="main wide" data-act="edit" data-id="${esc(p.id)}">샀어요, 금액 적기</button>`}
+        <div class="row">${p.amount ? `<button data-act="edit" data-id="${esc(p.id)}">금액이 달라요</button>` : ""}<button data-act="notbought">안 샀어요</button></div>
         <button class="wide" data-act="go" data-view="home">나중에 답하기</button>`;
       return `${head}<h1 tabindex="-1">사고 나니 어때요?</h1>
         <div class="row"><button data-act="feel" data-value="good" aria-pressed="${p.feeling === "good"}">잘 샀어요</button>
@@ -126,7 +141,7 @@
         <h2>모두 ${rows.length}건</h2>
         ${rows.length ? `<ul class="list">${rows.map((p) => `<li><button class="item" data-act="edit" data-id="${esc(p.id)}">
           <span><strong>${esc(p.appName)}</strong><span class="sub">${when(p.at)}${p.status === "normal" ? "" : " · " + STATUS[p.status]}${p.feeling === "regret" ? " · 후회" : ""}</span></span>
-          <span class="num ${p.status === "canceled" || p.status === "refunded" ? "off" : ""}">${won(p.amount)}</span></button></li>`).join("")}</ul>`
+          <span class="num ${p.status === "canceled" || p.status === "refunded" ? "off" : ""}">${p.amount ? won(p.amount) : "금액 모름"}</span></button></li>`).join("")}</ul>`
           : "<p>결제하면 여기에 쌓여요. 이미 산 것은 직접 적을 수 있어요.</p>"}`;
     },
 
@@ -138,7 +153,7 @@
       return `<h1 tabindex="-1">${p ? "결제 고치기" : "결제 적기"}</h1>
         <form data-form="payment">
           <div class="field"><label for="e-app">앱</label><select id="e-app" name="app">${known ? "" : `<option value="">${esc(p.appName)}</option>`}${apps.map((a) => `<option value="${esc(a.id)}" ${p && p.appId === a.id ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></div>
-          <div class="field"><label for="e-amount">금액(원)</label><input id="e-amount" name="amount" type="number" inputmode="numeric" min="1" step="1" required value="${p ? p.amount : ""}"></div>
+          <div class="field"><label for="e-amount">금액(원)</label><input id="e-amount" name="amount" type="number" inputmode="numeric" min="1" step="1" required value="${(p && p.amount) || ""}"></div>
           <div class="field"><label for="e-at">산 때</label><input id="e-at" name="at" type="datetime-local" required max="${localInput(Date.now())}" value="${localInput(p ? p.at : Date.now())}"></div>
           <div class="field"><label for="e-status">상태</label><select id="e-status" name="status">${["normal", "canceled", "refunded"].map((s) => `<option value="${s}" ${s === status ? "selected" : ""}>${STATUS[s]}</option>`).join("")}</select></div>
           <button class="main wide">저장</button>
@@ -170,32 +185,51 @@
       const b = state.baseline || {}, v = (k) => (b[k] === undefined ? "" : b[k]);
       const num = (k, label) => `<div class="field"><label for="${k}">${label}</label><input id="${k}" name="${k}" type="number" inputmode="numeric" min="0" step="1" required value="${v(k)}"></div>`;
       return `<h1 tabindex="-1">설정</h1>
+        ${native ? `<h2>자동 팝업</h2><p>${native.serviceEnabled() ? "켜져 있어요. 아래 목록에서 켜 둔 앱의 결제 화면에서 떠요." : "꺼져 있어요."}</p><button class="wide" data-act="go" data-view="guard">${native.serviceEnabled() ? "자동 팝업 관리" : "자동 팝업 켜기"}</button>` : ""}
         <h2>앱과 월 한도</h2>
-        <ul class="list">${activeApps().map((a) => `<li><button class="item" data-act="app" data-id="${esc(a.id)}"><span><strong>${esc(a.name)}</strong><span class="sub">${a.kind === "webtoon" ? "웹툰" : "게임"}</span></span><span>${a.limit ? "월 " + won(a.limit) : "한도 없음"}</span></button></li>`).join("")}</ul>
+        <ul class="list">${activeApps().map((a) => `<li><button class="item" data-act="app" data-id="${esc(a.id)}"><span><strong>${esc(a.name)}</strong><span class="sub">${L.KINDS[a.kind].name}${native ? (a.pkg && a.guard !== false ? " · 자동 팝업 켜짐" : " · 자동 팝업 꺼짐") : ""}</span></span><span>${a.limit ? "월 " + won(a.limit) : "한도 없음"}</span></button></li>`).join("")}</ul>
         <div class="row"><button data-act="app" data-id="">앱 추가</button></div>
         <h2>지난 3개월 기준값</h2>
-        <p class="sub">구글플레이나 앱스토어의 구매 내역을 보고 적어 주세요. 안 썼으면 0을 적어요.</p>
+        <p class="sub">각 앱의 주문·구매 내역을 보고 적어 주세요. 안 썼으면 0을 적어요.</p>
         <form data-form="baseline">
-          <div class="row">${num("webtoonCount", "웹툰 횟수")}${num("webtoonAmount", "웹툰 금액(원)")}</div>
-          <div class="row">${num("gameCount", "게임 횟수")}${num("gameAmount", "게임 금액(원)")}</div>
+          ${Object.entries(L.KINDS).map(([k, x]) => `<div class="row">${num(k + "Count", x.name + " 횟수")}${num(k + "Amount", x.name + " 금액(원)")}</div>`).join("")}
           <button class="main wide">기준값 저장</button>
         </form>
         <h2>기록 옮기기</h2>
-        <p class="sub">기록은 이 브라우저에만 있어요. 브라우저 데이터를 지우면 함께 사라지니 가끔 파일로 내보내 두세요.</p>
+        <p class="sub">${native ? "기록은 이 폰에만 있어요. 앱을 지우면" : "기록은 이 브라우저에만 있어요. 브라우저 데이터를 지우면"} 함께 사라지니 가끔 파일로 내보내 두세요.</p>
         <div class="row"><button data-act="export">파일로 내보내기</button><button data-act="import">파일 불러오기</button></div>
         <input type="file" id="file" accept="application/json,.json" hidden>`;
     },
 
     app() {
       const a = byId(state.apps, arg) || { name: "", kind: "game", limit: 0, price: 0 };
+      const taken = new Set(activeApps().filter((x) => x.id !== a.id).map((x) => x.pkg));
+      const phone = native ? JSON.parse(native.installedApps()).filter((x) => !taken.has(x.pkg)) : [];
       return `<h1 tabindex="-1">${a.id ? "앱 고치기" : "앱 추가"}</h1>
         <form data-form="app">
+          ${native ? `<div class="field"><label for="a-pkg">폰에 있는 앱</label><select id="a-pkg" name="pkg"><option value="">고르지 않음 (자동 팝업 없음)</option>${phone.map((x) => `<option value="${esc(x.pkg)}" ${x.pkg === a.pkg ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div>
+          <fieldset><legend>결제하려고 할 때 자동 팝업</legend><div class="chips">${[["on", "켜기"], ["off", "끄기"]].map(([k, n]) => `<label><input type="radio" name="guard" value="${k}" ${(a.guard !== false) === (k === "on") ? "checked" : ""}><span>${n}</span></label>`).join("")}</div></fieldset>` : ""}
           <div class="field"><label for="a-name">이름</label><input id="a-name" name="name" required maxlength="30" value="${esc(a.name)}"></div>
-          <fieldset><legend>종류</legend><div class="chips">${[["webtoon", "웹툰"], ["game", "게임"]].map(([k, n]) => `<label><input type="radio" name="kind" value="${k}" ${a.kind === k ? "checked" : ""}><span>${n}</span></label>`).join("")}</div></fieldset>
+          <fieldset><legend>종류</legend><div class="chips">${Object.entries(L.KINDS).map(([k, { name: n }]) => `<label><input type="radio" name="kind" value="${k}" ${a.kind === k ? "checked" : ""}><span>${n}</span></label>`).join("")}</div></fieldset>
           <div class="field"><label for="a-limit">월 한도(원), 비우면 한도 없음</label><input id="a-limit" name="limit" type="number" inputmode="numeric" min="0" step="1" value="${a.limit || ""}"></div>
           <button class="main wide">저장</button>
         </form>
         <div class="row"><button data-act="go" data-view="settings">취소</button>${a.id ? `<button class="bad" data-act="delapp">목록에서 빼기</button>` : ""}</div>`;
+    },
+
+    // 안드로이드 앱에서만 보인다.
+    guard() {
+      const on = native.serviceEnabled(), diag = native.diagOn();
+      return `<h1 tabindex="-1">${on ? "자동 팝업이 켜져 있어요" : "자동 팝업 켜기"}</h1>
+        <p>결제 화면을 알아채려면 접근성 권한이 필요해요. 목록에서 켜 둔 앱의 화면 글자만 읽어 결제 버튼과 금액을 찾고, 인터넷으로 보내지 않아요.</p>
+        ${on ? "" : `<ol><li>아래 버튼을 눌러 접근성 설정을 열어요.</li><li>"설치된 앱"에서 <strong>잠깐만</strong>을 찾아 켜요.</li></ol>
+          <p class="sub">"제한된 설정"이라고 막히면 폰의 설정 → 애플리케이션 → 잠깐만에서 오른쪽 위 메뉴(⋮)를 눌러 "제한된 설정 허용"을 고른 뒤 다시 켜 주세요.</p>`}
+        <button class="${on ? "" : "main "}wide" data-act="a11y">접근성 설정 열기</button>
+        <h2>팝업이 안 뜨나요?</h2>
+        <p>기록을 켜고 그 앱의 결제 화면까지 갔다가 돌아오면, 화면에서 읽은 버튼 글자가 여기에 나와요. 결제·주문·금액이 들어간 짧은 글자만 남겨요.</p>
+        <div class="row"><button data-act="diag" data-on="${diag ? "" : "1"}">${diag ? "기록 끄고 지우기" : "기록 켜기"}</button>${diag ? `<button data-act="go" data-view="guard">새로 고침</button>` : ""}</div>
+        ${diag ? `<div class="field"><label for="diag">읽은 글자</label><textarea id="diag" rows="10" readonly>${esc(native.diagLog() || "아직 없어요.")}</textarea></div>` : ""}
+        <div class="row"><button data-act="go" data-view="settings">돌아가기</button></div>`;
     },
   };
 
@@ -207,7 +241,7 @@
     const inside = history.state && history.state.inside;
     if (view !== "home" && !inside) history.pushState({ inside: true }, "");
     if (view === "home" && inside) history.back();
-    document.body.className = view === "pause" ? "stop" : ["want", "after", "edit", "app"].includes(view) ? "flow" : "";
+    document.body.className = view === "pause" ? "stop" : ["want", "after", "edit", "app", "guard"].includes(view) ? "flow" : "";
     $("#view").innerHTML = views[view]();
     document.querySelectorAll("#nav button").forEach((b) => (b.dataset.view === view ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
     window.scrollTo(0, 0);
@@ -241,13 +275,15 @@
     async quit() {
       const { amount } = arg;
       await save([{ store: "pauses", put: pauseRow("stop") }]);
+      if (arg.auto) return native.quit();
       go("home");
       toast(`${won(amount)} 안 썼어요.`);
     },
     async buy() {
       const { app, amount } = arg, pause = pauseRow("pass");
-      const p = { id: uid(), at: Date.now(), amount, appId: app.id, appName: app.name, kind: app.kind, source: "manual", status: "pending", feeling: null, pauseId: pause.id };
-      await save([{ store: "pauses", put: pause }, { store: "payments", put: p }, { store: "apps", put: { ...app, price: amount } }]);
+      const p = { id: uid(), at: Date.now(), amount: amount || 0, appId: app.id, appName: app.name, kind: app.kind, source: "manual", status: "pending", feeling: null, pauseId: pause.id };
+      await save([{ store: "pauses", put: pause }, { store: "payments", put: p }, { store: "apps", put: { ...app, price: amount || app.price } }]);
+      if (arg.auto) return native.pass();
       go("after", p.id);
     },
     async confirm() {
@@ -283,24 +319,53 @@
       await save([{ store: "apps", put: { ...byId(state.apps, arg), archived: true } }]);
       go("settings");
     },
+    a11y: () => native.openAccessibility(),
+    diag(d) { native.setDiag(Boolean(d.on)); go("guard"); },
     export() {
       const { apps, payments, pauses, baseline, startedAt } = state;
-      const blob = new Blob([JSON.stringify({ format: "pause-app", version: 1, apps, payments, pauses, baseline, startedAt }, null, 2)], { type: "application/json" });
+      const text = JSON.stringify({ format: "pause-app", version: 1, apps, payments, pauses, baseline, startedAt }, null, 2);
+      const name = `잠깐만-기록-${localInput(Date.now()).slice(0, 10)}.json`;
+      if (native) return native.exportFile(name, text);
+      const blob = new Blob([text], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `잠깐만-기록-${localInput(Date.now()).slice(0, 10)}.json`;
+      a.download = name;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     },
     import: () => $("#file").click(),
   };
 
+  // auto: 안드로이드가 결제 화면을 알아채고 연 팝업. 이때 amount는 모를 수도 있다(null).
+  async function openPause(app, amount, auto) {
+    const now = Date.now(), last = lastOfKind(app.kind, now);
+    const phrase = L.pickPhrase(app.kind, last && L.daysBetween(last.at, now), state.used);
+    await save([{ store: "meta", put: { id: "used", value: { ...state.used, [phrase.id]: now } } }]);
+    go("pause", { app, amount, phrase, now, auto });
+  }
+
+  async function detected({ pkg, name, amount }) {
+    let app = activeApps().find((a) => a.pkg === pkg);
+    if (!app) {
+      app = { id: uid(), name, kind: "game", limit: 0, price: 0, pkg, guard: true };
+      await save([{ store: "apps", put: app }]);
+    }
+    await openPause(app, amount, true);
+  }
+
+  // 폰에 깔린 앱 가운데 아는 결제 앱을 처음 한 번 목록에 넣는다.
+  async function seedNative() {
+    if (state.seeded) return;
+    const phone = new Set(JSON.parse(native.installedApps()).map((a) => a.pkg));
+    await save([
+      ...PRESETS.filter(([pkg]) => phone.has(pkg)).map(([pkg, name, kind]) => ({ store: "apps", put: { id: pkg, pkg, name, kind, limit: 0, price: 0, guard: true } })),
+      { store: "meta", put: { id: "seeded", value: true } },
+    ]);
+  }
+
   const forms = {
     async want(f) {
-      const app = byId(state.apps, f.get("app")), now = Date.now(), last = L.lastPayment(state.payments, now);
-      const phrase = L.pickPhrase(app.kind, last && L.daysBetween(last.at, now), state.used);
-      await save([{ store: "meta", put: { id: "used", value: { ...state.used, [phrase.id]: now } } }]);
-      go("pause", { app, amount: Number(f.get("amount")), phrase, now });
+      await openPause(byId(state.apps, f.get("app")), Number(f.get("amount")), false);
     },
     async payment(f) {
       const old = byId(state.payments, arg), app = byId(state.apps, f.get("app"));
@@ -324,7 +389,8 @@
       const name = f.get("name").trim();
       if (!name) return toast("이름을 적어 주세요.");
       const old = byId(state.apps, arg);
-      await save([{ store: "apps", put: { id: uid(), price: 0, createdAt: Date.now(), ...old, name, kind: f.get("kind"), limit: Number(f.get("limit")) } }]);
+      await save([{ store: "apps", put: { id: uid(), price: 0, createdAt: Date.now(), ...old, name, kind: f.get("kind"), limit: Number(f.get("limit")),
+        ...(native ? { pkg: f.get("pkg"), guard: f.get("guard") === "on" } : {}) } }]);
       go("settings");
     },
   };
@@ -364,27 +430,46 @@
       e.target.value = "";
       run(() => importFile(file));
     }
+    if (e.target.id === "a-pkg" && e.target.value && !$("#a-name").value) $("#a-name").value = e.target.selectedOptions[0].text.slice(0, 30);
     if (view === "want" && e.target.name === "app") $("#amount").value = byId(state.apps, e.target.value).price || "";
   });
   window.addEventListener("popstate", () => { if (view !== "home") go("home"); });
   // 자정이 지난 뒤 돌아와도 날짜가 맞게 다시 그린다.
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && view === "home") go("home"); });
+  // 자동 팝업은 다른 창에서 기록하므로 저장된 것도 다시 읽는다.
+  document.addEventListener("visibilitychange", () => {
+    // 적던 내용이 지워지지 않도록 입력 화면은 다시 그리지 않는다.
+    if (!document.hidden) run(async () => { await load(); if (["home", "guard", "records", "week"].includes(view)) go(view, arg); });
+  });
+
+  async function load() {
+    for (const s of ["apps", "payments", "pauses"]) state[s] = await DB.all(s);
+    for (const m of await DB.all("meta")) state[m.id] = m.value;
+  }
 
   async function start() {
     await DB.open();
-    for (const s of ["apps", "payments", "pauses"]) state[s] = await DB.all(s);
-    for (const m of await DB.all("meta")) state[m.id] = m.value;
+    await load();
     if (!state.startedAt) {
       const now = Date.now();
       await save([
         { store: "meta", put: { id: "startedAt", value: now } },
-        { store: "apps", put: { id: "naver-webtoon", name: "네이버웹툰", kind: "webtoon", limit: 0, price: 1200 } },
-        { store: "apps", put: { id: "my-game", name: "내 게임", kind: "game", limit: 0, price: 0 } },
+        ...(native ? [] : [
+          { store: "apps", put: { id: "naver-webtoon", name: "네이버웹툰", kind: "webtoon", limit: 0, price: 1200 } },
+          { store: "apps", put: { id: "my-game", name: "내 게임", kind: "game", limit: 0, price: 0 } },
+          { store: "apps", put: { id: "baemin", name: "배달의민족", kind: "delivery", limit: 0, price: 0 } },
+          { store: "apps", put: { id: "naver", name: "네이버", kind: "shopping", limit: 0, price: 0 } },
+        ]),
       ]);
+    }
+    if (native) {
+      await seedNative();
+      syncTargets();
+      const hit = JSON.parse(native.pending());
+      if (hit) return detected(hit);
     }
     go("home");
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(console.error);
+    if (!native && "serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(console.error);
   }
   start().catch((e) => {
     console.error(e);

@@ -40,6 +40,16 @@ test("주간 요약", () => {
   assert.deepEqual([w.count, w.amount, w.stopped, w.stopRate, w.regretRate], [2, 3000, 1, 0.5, 0.5]);
   assert.equal(L.weekSummary(rows, pauses, at(12, 30), -1).stopRate, null);
 });
+test("종류마다 조건별 문구가 모두 있고 id는 겹치지 않는다", () => {
+  for (const kind of Object.keys(L.KINDS)) for (const n of [null, 0, 2, 5, 9]) {
+    const { text } = L.pickPhrase(kind, n, {});
+    assert.ok(text && !/\{n\}|null/.test(text), kind + n + text);
+  }
+  assert.equal(new Set(L.PHRASES.map((p) => p.id)).size, L.PHRASES.length);
+});
+test("예전 기준값에 배달·쇼핑이 없어도 계산된다", () => {
+  assert.deepEqual(L.baselineRates({ webtoonCount: 13, webtoonAmount: 3000, gameCount: 0, gameAmount: 0 }), { monthAmount: 1000, weekCount: 1, weekAmount: 3000 / 13 });
+});
 test("잘못된 백업 파일은 거른다", () => {
   const good = { format: "pause-app", version: 1, apps: [], payments: [pay(1)], pauses: [], baseline: null, startedAt: 1 };
   assert.equal(L.validBackup(good), true);
