@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffc933">
+  <meta name="description" content="웹툰과 게임 결제 전에 10초 멈추는 앱">
+  <title>잠깐만</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="view"></main>
+  <nav id="nav" aria-label="주요 화면">
+    <button data-act="go" data-view="home">홈</button>
+    <button data-act="go" data-view="records">기록</button>
+    <button data-act="go" data-view="week">주간</button>
+    <button data-act="go" data-view="settings">설정</button>
+  </nav>
+  <div id="toast" role="status"></div>
+  <script src="logic.js"></script>
+  <script src="db.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

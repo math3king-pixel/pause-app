@@ -1,0 +1,8 @@
+{
+  "id": "./", "name": "잠깐만", "short_name": "잠깐만", "lang": "ko", "start_url": "./", "display": "standalone",
+  "background_color": "#f1f3f5", "theme_color": "#ffc933",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
