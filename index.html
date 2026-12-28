@@ -5,24 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffc933">
-  <meta name="description" content="웹툰과 게임 결제 전에 10초 멈추는 앱">
+  <meta name="description" content="결제하기 전에 10초 멈추는 앱">
   <title>잠깐만</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="preload" href="fonts/NanumSquareRoundEB.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main id="view"></main>
   <nav id="nav" aria-label="주요 화면">
-    <button data-act="go" data-view="home">홈</button>
-    <button data-act="go" data-view="records">기록</button>
-    <button data-act="go" data-view="week">주간</button>
-    <button data-act="go" data-view="settings">설정</button>
+    <button data-act="go" data-view="home"><span data-icon="home"></span>홈</button>
+    <button data-act="go" data-view="records"><span data-icon="records"></span>기록</button>
+    <button data-act="go" data-view="week"><span data-icon="week"></span>주간</button>
+    <button data-act="go" data-view="settings"><span data-icon="settings"></span>설정</button>
   </nav>
   <div id="toast" role="status"></div>
   <script src="logic.js"></script>
   <script src="db.js"></script>
+  <script src="art.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // 인터넷이 되면 새 파일을, 안 되면 저장해 둔 파일을 쓴다.
-const CACHE = "pause-app-v1";
-const FILES = ["./", "index.html", "style.css", "logic.js", "db.js", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
+const CACHE = "pause-app-v2";
+const FILES = ["./", "index.html", "style.css", "logic.js", "db.js", "art.js", "app.js", "fonts/NanumSquareRoundB.woff2", "fonts/NanumSquareRoundEB.woff2", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (e) => {

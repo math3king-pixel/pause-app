@@ -4,9 +4,12 @@ import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.HapticFeedbackConstants
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -20,7 +23,9 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONArray
@@ -99,11 +104,29 @@ abstract class WebActivity : ComponentActivity() {
     inner class Bridge {
         private val c get() = this@WebActivity
 
-        @JavascriptInterface fun setTargets(json: String) = Store.prefs(c).edit().putString(Store.TARGETS, json).apply()
+        @JavascriptInterface fun setOff(json: String) = Store.prefs(c).edit().putString(Store.OFF, json).apply()
         @JavascriptInterface fun pending(): String = Store.json(if (c is PauseActivity) Store.current else null)
         @JavascriptInterface fun quit() = runOnUiThread { (c as? PauseActivity)?.leave() }
         @JavascriptInterface fun pass() = runOnUiThread { (c as? PauseActivity)?.pass() }
-        @JavascriptInterface fun openAccessibility() = runOnUiThread { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        @JavascriptInterface fun openAccessibility() = runOnUiThread { 
+            // 설정 목록에서 이 앱의 줄을 눈에 띄게 한다. 지원하지 않는 폰에서는 그냥 목록만 열린다.
+            val key = ComponentName(c, PayWatchService::class.java).flattenToString()
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).putExtra(":settings:fragment_args_key", key)
+                .putExtra(":settings:show_fragment_args", Bundle().apply { putString(":settings:fragment_args_key", key) }))
+        }
+        /** 상태 표시줄 뒤를 화면과 같은 색(#rrggbb)으로 칠한다. */
+        @JavascriptInterface fun tint(hex: String) = runOnUiThread {
+            val color = runCatching { Color.parseColor(hex) }.getOrNull() ?: return@runOnUiThread
+            background(color)
+            WindowCompat.getInsetsController(window, web).run {
+                isAppearanceLightStatusBars = ColorUtils.calculateLuminance(color) > .4
+                isAppearanceLightNavigationBars = isAppearanceLightStatusBars
+            }
+        }
+        @JavascriptInterface fun haptic(kind: String) = runOnUiThread {
+            val good = if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS
+            web.performHapticFeedback(if (kind == "good") good else HapticFeedbackConstants.KEYBOARD_TAP)
+        }
         @JavascriptInterface fun diagOn() = Store.diagOn(c)
         @JavascriptInterface fun diagLog() = Store.diagLog(c)
         @JavascriptInterface fun setDiag(on: Boolean) = Store.setDiag(c, on)
@@ -137,7 +160,7 @@ class MainActivity : WebActivity() {
     // style.css의 --bg와 같은 색.
     private fun paint() {
         val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        background(if (dark) 0xFF12151A.toInt() else 0xFFF1F3F5.toInt())
+        background(if (dark) 0xFF14171C.toInt() else 0xFFF3F5F8.toInt())
     }
 
     override fun onBack() { if (web.canGoBack()) web.goBack() else finish() }

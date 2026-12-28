@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- art.js의 똑딱이를 아이콘용으로 줄인 그림 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX=".36" android:scaleY=".36" android:translateX="18" android:translateY="12">
+        <path android:fillColor="#FF6B5C" android:pathData="M46,80C14,112 16,186 100,186s86,-74 54,-106z" />
+        <path android:fillColor="#E24E41" android:fillAlpha=".45" android:pathData="M30,140c2,28 24,46 70,46s68,-18 70,-46c-8,20 -32,30 -70,30s-62,-10 -70,-30z" />
+        <path android:fillColor="#FF6B5C" android:strokeColor="#8C2F33" android:strokeWidth="13" android:strokeLineCap="round" android:pathData="M44,84Q100,40 156,84" />
+        <path android:fillColor="#FFE08A" android:strokeColor="#8C2F33" android:strokeWidth="5" android:pathData="M77,44a12,12 0 1,0 24,0a12,12 0 1,0 -24,0z" />
+        <path android:fillColor="#FFE08A" android:strokeColor="#8C2F33" android:strokeWidth="5" android:pathData="M99,44a12,12 0 1,0 24,0a12,12 0 1,0 -24,0z" />
+        <path android:fillColor="#FFB3A6" android:pathData="M43,141a10,6.5 0 1,0 20,0a10,6.5 0 1,0 -20,0zM137,141a10,6.5 0 1,0 20,0a10,6.5 0 1,0 -20,0z" />
+        <path android:fillColor="#3B1613" android:pathData="M65,122a9,11 0 1,0 18,0a9,11 0 1,0 -18,0zM117,122a9,11 0 1,0 18,0a9,11 0 1,0 -18,0z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M73.5,118a3.5,3.5 0 1,0 7,0a3.5,3.5 0 1,0 -7,0zM125.5,118a3.5,3.5 0 1,0 7,0a3.5,3.5 0 1,0 -7,0z" />
+        <path android:strokeColor="#3B1613" android:strokeWidth="6" android:strokeLineCap="round" android:pathData="M90,137q10,9 20,0" />
+    </group>
+</vector>

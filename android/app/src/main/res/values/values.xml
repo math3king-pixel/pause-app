@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">잠깐만</string>
-    <string name="service_description">고른 앱에서 결제하려고 하면 10초 멈추는 화면을 띄워요. 고른 앱의 화면 글자만 읽어 결제 버튼과 금액을 찾아요. 읽은 내용은 폰 밖으로 보내지 않아요.</string>
+    <string name="service_description">앱에서 결제하려고 하면 10초 멈추는 화면을 띄워요. 결제 버튼과 금액을 찾으려고 쓰는 앱의 화면 글자를 읽어요. 비밀번호 칸과 입력 칸은 읽지 않고, 읽은 내용을 폰 밖으로 보내지 않아요. 앱마다 끌 수 있어요.</string>
     <color name="amber">#FFC933</color>
     <style name="App" parent="android:Theme.Material.Light.NoActionBar" />
     <style name="Pause" parent="App">
