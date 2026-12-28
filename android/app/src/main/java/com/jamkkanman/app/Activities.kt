@@ -239,11 +239,14 @@ class PauseActivity : ComponentActivity() {
         }
     }
 
-    /** 결제 화면으로 돌아가지 않고 홈으로 나간다. */
+    /** 쓰던 앱으로 돌아가되, 결제 화면은 닫고 그 앞 화면을 보여 준다. */
     private fun leave() {
         if (isFinishing) return
-        startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val service = PayWatchService.running
+        if (service == null) startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()
+        if (Store.current === mine) Store.current = null
+        service?.leavePayment()
     }
 
     // 다른 화면으로 나가면 닫는다. 결제 화면으로 돌아오면 다시 뜬다.

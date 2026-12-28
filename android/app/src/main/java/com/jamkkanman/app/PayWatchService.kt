@@ -23,16 +23,28 @@ class PayWatchService : AccessibilityService() {
     private var lastApp = ""
     private var lastAppAt = 0L
     private var scanQueued = false
+    private var backUntil = 0L
+    private var backed = false
+    private val stepBack = object : Runnable {
+        override fun run() {
+            scanScreen()
+            // 끝날 때도 한 번 더 본다. 아직 결제 화면이면 팝업이 다시 뜬다.
+            if (SystemClock.elapsedRealtime() < backUntil) handler.postDelayed(this, 200) else handler.postDelayed(scan, 100)
+        }
+    }
     private val scan = Runnable { scanQueued = false; scanScreen() }
 
     override fun onServiceConnected() {
+        running = this
         scope.launch { Repo.get(this@PayWatchService).apps.collect { list -> off = list.filter { !it.guard }.mapNotNullTo(HashSet()) { it.pkg } } }
         home = packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName.orEmpty()
     }
 
     override fun onDestroy() {
         scope.cancel()
+        running = null
         handler.removeCallbacks(scan)
+        handler.removeCallbacks(stepBack)
         super.onDestroy()
     }
 
@@ -62,7 +74,9 @@ class PayWatchService : AccessibilityService() {
         val items = ArrayList<Item>()
         read(root, 0, items, intArrayOf(0))
         if (Store.diagOn(this)) Store.addDiag(this, pkg, items)
-        Detector.screen(pkg, items)?.let { show(pkg, it) }
+        val hit = Detector.screen(pkg, items) ?: return
+        if (SystemClock.elapsedRealtime() >= backUntil) return show(pkg, hit)
+        if (!backed) { backed = true; performGlobalAction(GLOBAL_ACTION_BACK) }
     }
 
     /** [near]: 누를 수 있는 부모까지 남은 단계. 버튼 안의 글자도 버튼으로 본다. */
@@ -74,14 +88,29 @@ class PayWatchService : AccessibilityService() {
         for (i in 0 until n.childCount) n.getChild(i)?.let { read(it, left - 1, out, seen) }
     }
 
+    /** 그만둔 뒤, 결제 화면이 남아 있으면 뒤로 가기를 한 번 눌러 그 앞 화면으로 돌려보낸다. */
+    fun leavePayment() {
+        backed = false
+        backUntil = SystemClock.elapsedRealtime() + 2500
+        handler.removeCallbacks(stepBack)
+        handler.postDelayed(stepBack, 200)
+    }
+
     private fun show(pkg: String, hit: Hit) {
         val now = SystemClock.elapsedRealtime()
+        if (now < backUntil) return
         // 구글플레이 결제창이면 그 창을 연 게임이나 웹툰 앱의 결제로 본다.
         val owner = if (pkg == Detector.PLAY) opener(now) else pkg
         if (Store.current != null || now - launchedAt < 1500 || Store.passed(owner) || Store.passed(pkg) || owner in off) return
         launchedAt = now
         Store.current = describe(owner, hit.amount)
         startActivity(Intent(this, PauseActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+    }
+
+    companion object {
+        /** 켜져 있는 서비스. 권한이 꺼져 있으면 null. */
+        var running: PayWatchService? = null
+            private set
     }
 
     private fun opener(now: Long): String =

@@ -34,6 +34,22 @@ class DetectorTest {
         assertNull(Detector.clicked("주문내역"))
     }
 
+    @Test fun oneTapPay() {
+        assertEquals(Hit(null), screen(b("원탭결제")))
+        assertEquals(Hit(1200), screen(b("1,200원 원탭 결제")))
+        assertEquals(Hit(null), screen(b("토스페이로 결제")))
+        assertEquals(Hit(1200), screen(b("토스로 1초만에"), t("결제금액"), t("1,200원"), b("원탭으로 결제하기")))
+        assertNull(screen(b("원탭결제 설정"), b("원탭결제 안내"), b("토스페이"), b("12,000원 결제"))) // 설정 메뉴와 결제 내역
+    }
+
+    @Test fun webtoonCoinShop() {
+        fun webtoon(vararg i: Item) = Detector.screen("com.nhn.android.webtoon", i.toList())
+        assertEquals(Hit(null), webtoon(t("쿠키 충전"), b("쿠키 10개"), b("1,200원"), b("쿠키 50개"), b("6,000원")))
+        assertEquals(Hit(1200), webtoon(t("쿠키 10개"), b("1,200원 결제")))
+        assertNull(webtoon(t("쿠키 3개 보유"), b("쿠키 2개로 보기"), b("다음화")))
+        assertNull(screen(t("쿠키 만들기 세트"), b("1,200원"), b("6,000원"))) // 쇼핑 앱 상품 목록
+    }
+
     @Test fun playSheet() {
         assertEquals(Hit(33000), Detector.screen(Detector.PLAY, listOf(t("보석 330개"), t("₩33,000"), b("1번 탭하여 구매"))))
         assertNull(Detector.screen(Detector.PLAY, listOf(t("무료 앱"), b("설치"))))
